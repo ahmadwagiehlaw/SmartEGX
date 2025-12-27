@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>المحفظة البلاتينية Pro</title>
+  <meta name="theme-color" content="#0f172a" />
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+
+  <style>
+    :root {
+      --glass-bg: rgba(255, 255, 255, 0.9);
+      --glass-border: rgba(255, 255, 255, 0.6);
+      --primary: #4f46e5;
+    }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 50% 0%, #f8fafc 0%, #e2e8f0 100%);
+      min-height: 100vh;
+      padding-bottom: 6rem;
+      color: #1e293b;
+    }
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+    }
+    .inp-std {
+      width: 100%; height: 2.5rem; padding: 0 0.5rem; border-radius: 0.5rem;
+      background: #fff; border: 1px solid #cbd5e1; font-weight: 600; outline: none;
+      transition: all 0.2s; font-size: 0.85rem;
+    }
+    .inp-std:focus { border-color: #6366f1; ring: 2px solid #a5b4fc; }
+    .fade-in { animation: fadeIn 0.3s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    .blur-sensitive { filter: blur(0); transition: 0.3s; }
+    body.privacy-active .blur-sensitive { filter: blur(6px); user-select: none; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .safe-top { padding-top: env(safe-area-inset-top); }
+  </style>
+</head>
+
+<body class="antialiased">
+
+  <header class="sticky top-0 z-40 glass-panel border-b-0 safe-top mb-4">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <div class="h-8 w-8 rounded-lg bg-slate-900 text-white flex items-center justify-center font-bold">P</div>
+        <h1 class="text-sm font-bold">المحفظة البلاتينية</h1>
+      </div>
+      <div class="flex gap-2">
+        <button id="privacyBtn" class="h-8 w-8 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600">👁️</button>
+        <select id="accountSelect" class="h-8 px-2 rounded-lg bg-slate-100 text-xs font-bold max-w-[120px]"></select>
+        <button id="moreBtn" class="h-8 w-8 rounded-lg bg-slate-100 flex items-center justify-center">⋮</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="sticky top-14 z-30 px-4 mb-4">
+    <nav class="glass-panel rounded-xl p-1 flex overflow-x-auto no-scrollbar shadow-sm">
+      <button class="tabBtn flex-1 min-w-[70px] py-2 rounded-lg text-xs font-bold whitespace-nowrap" data-tab="entry">الرئيسية</button>
+      <button class="tabBtn flex-1 min-w-[70px] py-2 rounded-lg text-xs font-bold whitespace-nowrap" data-tab="sandbox">المحاكاة (Sandbox)</button>
+      <button class="tabBtn flex-1 min-w-[70px] py-2 rounded-lg text-xs font-bold whitespace-nowrap" data-tab="allocation">توزيع الأصول</button>
+      <button class="tabBtn flex-1 min-w-[70px] py-2 rounded-lg text-xs font-bold whitespace-nowrap" data-tab="analytics">التحليل</button>
+    </nav>
+  </div>
+
+  <main class="max-w-5xl mx-auto px-4 pb-20 fade-in">
+
+    <section id="tab_entry" class="tabPanel space-y-4">
+      <div class="grid grid-cols-2 gap-3">
+        <div class="glass-panel rounded-2xl p-4">
+          <div class="text-[10px] text-slate-500 font-bold">قيمة المحفظة</div>
+          <div id="statEnding" class="text-xl font-bold blur-sensitive text-slate-800 mt-1">—</div>
+        </div>
+        <div class="glass-panel rounded-2xl p-4">
+          <div class="text-[10px] text-slate-500 font-bold">الربح الحقيقي (شهر)</div>
+          <div id="statProfit" class="text-xl font-bold blur-sensitive mt-1">—</div>
+        </div>
+      </div>
+
+      <div class="glass-panel rounded-3xl p-5 border-t-4 border-slate-800">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="font-bold text-slate-800 text-sm">تسجيل شهر جديد</h2>
+          <button id="newRowBtn" class="text-[10px] bg-slate-100 px-3 py-1 rounded-full font-bold">reset</button>
+        </div>
+        <div class="grid grid-cols-2 gap-3 mb-3">
+          <div><label class="text-[10px] font-bold text-slate-400">الشهر</label><input id="fMonth" type="month" class="inp-std" /></div>
+          <div><label class="text-[10px] font-bold text-slate-400">Ending</label><input id="fEnd" type="number" class="inp-std font-mono text-lg" placeholder="0.00" /></div>
+          <div><label class="text-[10px] font-bold text-emerald-600">إيداع (In)</label><input id="fIn" type="number" class="inp-std bg-emerald-50/50" placeholder="0" /></div>
+          <div><label class="text-[10px] font-bold text-rose-600">سحب (Out)</label><input id="fOut" type="number" class="inp-std bg-rose-50/50" placeholder="0" /></div>
+        </div>
+        <div class="mb-3">
+           <div class="flex items-center gap-2 mb-1"><input id="toggleStart" type="checkbox" /><label class="text-[10px]">تعديل البداية يدوياً</label></div>
+           <input id="fStart" type="number" class="inp-std hidden" placeholder="Start Value" />
+           <input id="fNote" type="text" class="inp-std mt-2 text-xs" placeholder="ملاحظة..." />
+        </div>
+        <div class="bg-slate-50 p-2 rounded-lg flex justify-between items-center mb-3">
+           <span class="text-xs font-bold text-slate-500">معاينة الربح:</span>
+           <span id="previewProfit" class="text-sm font-bold blur-sensitive">—</span>
+        </div>
+        <div class="flex gap-2">
+          <button id="saveBtn" class="flex-1 h-10 bg-slate-900 text-white rounded-lg font-bold">حفظ</button>
+          <button id="deleteBtn" class="h-10 w-10 bg-rose-50 text-rose-600 rounded-lg font-bold">✕</button>
+        </div>
+      </div>
+      
+      <div class="glass-panel rounded-2xl overflow-hidden">
+         <div class="p-3 bg-slate-50 border-b font-bold text-xs text-slate-500">سجل العمليات</div>
+         <div id="ledgerContent" class="blur-sensitive"></div>
+      </div>
+    </section>
+
+    <section id="tab_sandbox" class="tabPanel hidden space-y-4">
+       <div class="glass-panel rounded-3xl p-4 border-t-4 border-indigo-500">
+          <div class="flex justify-between items-end mb-4">
+             <div>
+                <h2 class="font-bold text-slate-800 text-sm">المحفظة الافتراضية (Sandbox)</h2>
+                <p class="text-[10px] text-slate-500">مرآة تخيلية: الأسعار الحالية و P/L لا تؤثر على السجل.</p>
+             </div>
+             <div>
+                <label class="text-[9px] text-slate-400 block text-left">رأس المال المخطط</label>
+                <input id="sbProjectedTotal" type="number" class="w-24 bg-indigo-50 text-indigo-700 font-bold text-sm rounded px-2 py-1 text-center outline-none border border-indigo-100" placeholder="Eg. 100k" />
+             </div>
+          </div>
+
+          <div class="bg-slate-50 rounded-xl p-3 mb-4 border border-slate-200 shadow-inner">
+             <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-2">
+                <input id="sbTicker" type="text" class="inp-std h-8 text-xs" placeholder="السهم (Eg. COMI)" />
+                <input id="sbSector" type="text" class="inp-std h-8 text-xs" list="sectors" placeholder="القطاع (Eg. Banks)" />
+                <datalist id="sectors"><option value="Banks"><option value="Real Estate"><option value="Energy"><option value="Tech"></datalist>
+                <input id="sbQty" type="number" class="inp-std h-8 text-xs" placeholder="الكمية" />
+                <input id="sbEntry" type="number" class="inp-std h-8 text-xs" placeholder="سعر الشراء" />
+             </div>
+             <div class="grid grid-cols-3 gap-2 mb-2">
+                <input id="sbCurrent" type="number" class="inp-std h-8 text-xs border-indigo-200" placeholder="السعر الحالي" />
+                <input id="sbTarget" type="number" class="inp-std h-8 text-xs text-emerald-600" placeholder="الهدف (Profit)" />
+                <input id="sbStop" type="number" class="inp-std h-8 text-xs text-rose-600" placeholder="الوقف (Stop)" />
+             </div>
+             <button id="sbAddBtn" class="w-full py-2 bg-indigo-600 text-white rounded-lg text-xs font-bold hover:bg-indigo-700 transition shadow-lg shadow-indigo-200">+ إضافة للمحاكاة</button>
+          </div>
+
+          <div id="sbWarnings" class="hidden mb-3 space-y-1"></div>
+
+          <div class="overflow-x-auto rounded-lg border border-slate-100">
+             <table class="w-full text-right text-[10px] md:text-xs">
+                <thead class="bg-slate-100 text-slate-500 font-semibold">
+                   <tr>
+                      <th class="p-2 whitespace-nowrap">السهم</th>
+                      <th class="p-2 whitespace-nowrap">الوزن %</th>
+                      <th class="p-2 whitespace-nowrap">القيمة</th>
+                      <th class="p-2 whitespace-nowrap">متوسط</th>
+                      <th class="p-2 whitespace-nowrap">حالي</th>
+                      <th class="p-2 whitespace-nowrap">P/L</th>
+                      <th class="p-2"></th>
+                   </tr>
+                </thead>
+                <tbody id="sbList" class="divide-y divide-slate-50 font-medium text-slate-700 blur-sensitive bg-white">
+                   </tbody>
+             </table>
+          </div>
+          
+          <div class="grid grid-cols-2 gap-3 mt-4">
+             <div class="bg-slate-50 p-2 rounded-lg text-center border border-slate-100">
+                <div class="text-[10px] text-slate-400">إجمالي قيمة الأسهم</div>
+                <div id="sbRealTotal" class="font-bold text-slate-800 text-sm">—</div>
+             </div>
+             <div class="bg-slate-50 p-2 rounded-lg text-center border border-slate-100">
+                <div class="text-[10px] text-slate-400">الربح/الخسارة (Unrealized)</div>
+                <div id="sbTotalPL" class="font-bold text-sm">—</div>
+             </div>
+          </div>
+       </div>
+    </section>
+
+    <section id="tab_allocation" class="tabPanel hidden space-y-4">
+       <div class="glass-panel rounded-3xl p-4">
+          <div class="flex justify-between items-center mb-4">
+             <h3 class="font-bold text-slate-800 text-sm">توزيع الأصول (Allocation Strategy)</h3>
+             <input id="allocTotal" type="number" class="w-24 bg-slate-100 rounded px-2 text-xs h-7 font-mono blur-sensitive text-center" placeholder="Capital" />
+          </div>
+          
+          <div class="flex gap-2 mb-4 overflow-x-auto pb-2">
+             <button class="stratBtn px-3 py-1 bg-white border rounded-full text-[10px] font-bold shadow-sm whitespace-nowrap" data-strat="cons">🛡️ متحفظ</button>
+             <button class="stratBtn px-3 py-1 bg-white border rounded-full text-[10px] font-bold shadow-sm whitespace-nowrap" data-strat="bal">⚖️ متوازن</button>
+             <button class="stratBtn px-3 py-1 bg-white border rounded-full text-[10px] font-bold shadow-sm whitespace-nowrap" data-strat="agg">🚀 هجومي</button>
+          </div>
+
+          <div id="allocList" class="space-y-2 mb-4"></div>
+          
+          <button id="addAllocBtn" class="w-full py-2 border-2 border-dashed border-slate-300 rounded-xl text-xs font-bold text-slate-400 hover:border-indigo-400 hover:text-indigo-500 transition mb-4">+ إضافة أصل جديد</button>
+          
+          <div class="h-48 relative blur-sensitive flex justify-center"><canvas id="allocChart"></canvas></div>
+       </div>
+    </section>
+
+    <section id="tab_analytics" class="tabPanel hidden space-y-4">
+       <div class="grid grid-cols-3 gap-2">
+          <div class="glass-panel p-2 rounded-xl text-center">
+             <div class="text-[9px] text-slate-500">Annualized</div>
+             <div id="statAnn" class="text-sm font-bold text-indigo-600 blur-sensitive">—</div>
+          </div>
+          <div class="glass-panel p-2 rounded-xl text-center">
+             <div class="text-[9px] text-slate-500">TWR YTD</div>
+             <div id="statYtd" class="text-sm font-bold text-slate-800 blur-sensitive">—</div>
+          </div>
+          <div class="glass-panel p-2 rounded-xl text-center">
+             <div class="text-[9px] text-slate-500">Drawdown</div>
+             <div id="statDD" class="text-sm font-bold text-rose-600 blur-sensitive">—</div>
+          </div>
+       </div>
+       <div class="glass-panel rounded-2xl p-4">
+          <h3 class="text-xs font-bold text-slate-500 mb-2">نمو الثروة</h3>
+          <div class="h-48 relative blur-sensitive"><canvas id="equityChart"></canvas></div>
+       </div>
+       <div class="glass-panel rounded-2xl p-4">
+          <h3 class="text-xs font-bold text-slate-500 mb-2">التدفقات الشهرية</h3>
+          <div class="h-40 relative blur-sensitive"><canvas id="flowChart"></canvas></div>
+       </div>
+    </section>
+
+  </main>
+
+  <div id="moreModal" class="hidden fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm">
+    <div class="bg-white rounded-2xl p-5 w-80 shadow-2xl space-y-3">
+       <h3 class="font-bold mb-2">الإعدادات</h3>
+       <button id="addAccBtn" class="w-full py-3 bg-slate-900 text-white rounded-xl text-xs font-bold">محفظة جديدة</button>
+       <button id="backupBtn" class="w-full py-3 border rounded-xl text-xs font-bold">تصدير Backup</button>
+       <label class="block w-full py-3 border rounded-xl text-xs font-bold text-center cursor-pointer hover:bg-slate-50">
+          استيراد Backup <input id="importFile" type="file" class="hidden" accept=".json">
+       </label>
+       <button id="resetBtn" class="w-full py-3 bg-rose-50 text-rose-600 rounded-xl text-xs font-bold">حذف البيانات</button>
+       <button onclick="document.getElementById('moreModal').classList.add('hidden')" class="w-full py-2 text-xs text-slate-400">إغلاق</button>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "ppl_platinum_v2";
+    let state, charts = {};
+
+    // --- UTILS ---
+    const fmt = n => (n==null||isNaN(n)) ? "—" : Number(n).toLocaleString("en-US", {maximumFractionDigits:2});
+    const pct = n => (n==null||isNaN(n)) ? "—" : (Number(n)*100).toLocaleString("en-US", {maximumFractionDigits:2}) + "%";
+    const toNum = v => { if(!v) return NaN; const n = Number(String(v).replace(/,/g,"")); return isFinite(n) ? n : NaN; };
+    const safe = v => isNaN(toNum(v)) ? 0 : toNum(v);
+
+    // --- STATE ---
+    function loadState() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || defState(); } catch { return defState(); }
+    }
+    function defState() { 
+      return { 
+        activeId: "main", 
+        accounts: { 
+          main: { 
+            id: "main", name: "الرئيسية", 
+            rows: [], 
+            // Sandbox Data Structure
+            sandboxItems: [], 
+            sandboxTotalCap: 100000,
+            // Allocation Data Structure
+            allocItems: [{name:"Stocks", pct:50, color:"#4f46e5"}, {name:"Gold", pct:30, color:"#fbbf24"}, {name:"Cash", pct:20, color:"#94a3b8"}],
+            allocTotal: 100000 
+          } 
+        } 
+      }; 
+    }
+    function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    function activeAcc() { return state.accounts[state.activeId] || (state.activeId=Object.keys(state.accounts)[0], state.accounts[state.activeId]); }
+
+    // --- CORE LOGIC (Monthly) ---
+    function calcRows() {
+      const acc = activeAcc();
+      const sorted = [...acc.rows].sort((a,b) => a.month.localeCompare(b.month));
+      let prevEnd = null, sumRet = 0, countRet = 0, peak = -Infinity, dd = 0;
+
+      const res = sorted.map(r => {
+        const end = toNum(r.end), cin = safe(r.in), cout = safe(r.out);
+        const net = cin - cout;
+        let start = toNum(r.start);
+        if(isNaN(start)) start = (prevEnd !== null) ? prevEnd : 0;
+
+        let profit=null, ret=null;
+        if(!isNaN(end)) {
+           profit = end - start - net;
+           const denom = start + (net * 0.5);
+           if(denom !== 0) ret = profit / denom;
+           if(ret !== null) { sumRet += Math.log(1+ret); countRet++; }
+           prevEnd = end;
+           if(end > peak) peak = end;
+           const cdd = (end/peak)-1; if(cdd<dd) dd=cdd;
+        }
+        return { ...r, start, end, net, profit, ret };
+      });
+
+      const ann = countRet ? (Math.pow(1+(Math.exp(sumRet/countRet)-1), 12)-1) : 0;
+      const curYear = new Date().getFullYear().toString();
+      const ytdRet = res.filter(r=>r.month.startsWith(curYear) && r.ret!==null).reduce((a,b)=>a*(1+b.ret), 1) - 1;
+      return { rows: res, last: res[res.length-1]||{}, stats: { ann, dd, ytdRet } };
+    }
+
+    // --- SANDBOX LOGIC (FIXED) ---
+    function renderSandbox() {
+       const acc = activeAcc();
+       const list = document.getElementById('sbList');
+       const warnEl = document.getElementById('sbWarnings');
+       
+       // Ensure arrays exist (migration)
+       if(!acc.sandboxItems) acc.sandboxItems = [];
+       if(!acc.sandboxTotalCap) acc.sandboxTotalCap = 100000;
+
+       document.getElementById('sbProjectedTotal').value = acc.sandboxTotalCap;
+       list.innerHTML = ""; warnEl.innerHTML = ""; warnEl.classList.add('hidden');
+
+       const totalPlan = acc.sandboxTotalCap; // The denominator
+       let totalRealVal = 0;
+       let totalPL = 0;
+       const sectorWeights = {};
+       const warnings = [];
+
+       acc.sandboxItems.forEach((item, idx) => {
+          // Defaults if missing
+          const qty = item.qty || 0;
+          const entry = item.entry || 0;
+          const current = item.current || entry; // Fallback to entry if no current price
+          const target = item.target || 0;
+          const stop = item.stop || 0;
+
+          const currentVal = qty * current;
+          totalRealVal += currentVal;
+
+          const weight = totalPlan > 0 ? (currentVal / totalPlan * 100) : 0;
+          const pl = (current - entry) * qty;
+          totalPL += pl;
+
+          // Sector Weight
+          const sec = item.sector || "Other";
+          sectorWeights[sec] = (sectorWeights[sec] || 0) + weight;
+
+          // Check Rules
+          if(weight > 15) warnings.push(`⚠️ وزن ${item.ticker} مرتفع (${fmt(weight)}%)`);
+
+          // PL Color
+          const plClass = pl >= 0 ? 'text-emerald-600' : 'text-rose-600';
+          const plSign = pl >= 0 ? '+' : '';
+
+          const tr = document.createElement('tr');
+          tr.className = "border-b border-slate-50 last:border-0 hover:bg-slate-50 transition";
+          tr.innerHTML = `
+             <td class="p-2">
+                <div class="font-bold text-slate-800">${item.ticker}</div>
+                <div class="text-[9px] text-slate-400">${item.sector||'-'}</div>
+             </td>
+             <td class="p-2 font-bold ${weight>15?'text-rose-500':'text-slate-600'}">${fmt(weight)}%</td>
+             <td class="p-2 font-mono text-slate-600">${fmt(currentVal)}</td>
+             <td class="p-2 font-mono text-slate-400">${fmt(entry)}</td>
+             <td class="p-2 font-mono font-bold text-indigo-900 bg-indigo-50/50 rounded">${fmt(current)}</td>
+             <td class="p-2 font-mono font-bold ${plClass}">${plSign}${fmt(pl)}</td>
+             <td class="p-2"><button onclick="delSandbox(${idx})" class="text-rose-300 hover:text-rose-600 font-bold px-2">×</button></td>
+          `;
+          list.appendChild(tr);
+       });
+
+       // Sector Warnings
+       for(const [sec, w] of Object.entries(sectorWeights)) {
+          if(w > 25) warnings.push(`⚠️ قطاع ${sec} تجاوز الحد الآمن (${fmt(w)}%)`);
+       }
+
+       if(warnings.length > 0) {
+          warnEl.classList.remove('hidden');
+          warnEl.innerHTML = warnings.map(w => `<div class="bg-rose-50 text-rose-600 px-3 py-1 mb-1 rounded text-[10px] font-bold border border-rose-100">${w}</div>`).join('');
+       }
+
+       document.getElementById('sbRealTotal').innerText = fmt(totalRealVal);
+       document.getElementById('sbTotalPL').innerText = fmt(totalPL);
+       document.getElementById('sbTotalPL').className = `font-bold text-sm ${totalPL>=0?'text-emerald-600':'text-rose-600'}`;
+    }
+
+    function addSandbox() {
+       const t = document.getElementById('sbTicker').value;
+       if(!t) return alert("اسم السهم مطلوب");
+       
+       const newItem = {
+          ticker: t,
+          sector: document.getElementById('sbSector').value,
+          qty: toNum(document.getElementById('sbQty').value),
+          entry: toNum(document.getElementById('sbEntry').value),
+          current: toNum(document.getElementById('sbCurrent').value) || toNum(document.getElementById('sbEntry').value),
+          target: toNum(document.getElementById('sbTarget').value),
+          stop: toNum(document.getElementById('sbStop').value)
+       };
+       
+       activeAcc().sandboxItems.push(newItem);
+       saveState(); renderSandbox();
+       // Clear some fields
+       document.getElementById('sbTicker').value = "";
+    }
+
+    function delSandbox(idx) {
+       activeAcc().sandboxItems.splice(idx,1); saveState(); renderSandbox();
+    }
+
+    // --- ALLOCATION LOGIC (FIXED) ---
+    function renderAlloc() {
+       const acc = activeAcc();
+       const list = document.getElementById('allocList');
+       
+       // Ensure arrays exist
+       if(!acc.allocItems) acc.allocItems = [];
+       if(!acc.allocTotal) acc.allocTotal = 100000;
+
+       document.getElementById('allocTotal').value = acc.allocTotal;
+       list.innerHTML = "";
+       
+       const totalCap = acc.allocTotal;
+       let totalPct = 0;
+
+       acc.allocItems.forEach((item, idx) => {
+          totalPct += item.pct;
+          const amt = totalCap * (item.pct / 100);
+          const div = document.createElement('div');
+          div.className = "flex items-center gap-2 bg-slate-50 p-2 rounded-xl border border-slate-100";
+          div.innerHTML = `
+            <input type="color" value="${item.color}" class="w-6 h-6 border-none bg-transparent cursor-pointer" onchange="updAlloc(${idx},'color',this.value)">
+            <input type="text" value="${item.name}" class="bg-transparent font-bold text-xs w-20 outline-none" onchange="updAlloc(${idx},'name',this.value)">
+            <input type="number" value="${item.pct}" class="w-12 bg-white border rounded text-center text-xs outline-none" onchange="updAlloc(${idx},'pct',this.value)">
+            <span class="text-xs text-slate-400">%</span>
+            <div class="flex-1 text-left font-mono text-xs font-bold text-indigo-900 blur-sensitive">${fmt(amt)}</div>
+            <button onclick="delAlloc(${idx})" class="text-rose-300 hover:text-rose-500 px-2 font-bold">×</button>
+          `;
+          list.appendChild(div);
+       });
+
+       // Warning if not 100%
+       if(Math.abs(totalPct - 100) > 0.1) {
+          const w = document.createElement('div');
+          w.className = "text-center text-[10px] text-rose-500 font-bold mt-2";
+          w.innerText = `المجموع الحالي ${totalPct}% (يجب أن يكون 100%)`;
+          list.appendChild(w);
+       }
+
+       // Chart
+       const ctx = document.getElementById('allocChart').getContext('2d');
+       if(charts.alloc) charts.alloc.destroy();
+       Chart.register(ChartDataLabels);
+       charts.alloc = new Chart(ctx, {
+          type: 'doughnut',
+          data: {
+             labels: acc.allocItems.map(i=>i.name),
+             datasets: [{ data: acc.allocItems.map(i=>i.pct), backgroundColor: acc.allocItems.map(i=>i.color), borderWidth:0 }]
+          },
+          options: { 
+             responsive:true, maintainAspectRatio:false, cutout:'60%',
+             plugins: { 
+                legend:{position:'right', labels:{boxWidth:10, font:{size:10}}}, 
+                datalabels:{color:'#fff', font:{weight:'bold', size:9}, formatter:v=>v>5?v+'%':''} 
+             } 
+          }
+       });
+    }
+
+    function updAlloc(idx,k,v) { activeAcc().allocItems[idx][k]=(k==='pct'?parseFloat(v):v); saveState(); renderAlloc(); }
+    function delAlloc(idx) { activeAcc().allocItems.splice(idx,1); saveState(); renderAlloc(); }
+    function applyStrat(s) {
+       const a = activeAcc();
+       if(s==='cons') a.allocItems = [{name:"Safe/Gold",pct:60,color:"#fbbf24"},{name:"Stocks",pct:20,color:"#4f46e5"},{name:"Cash",pct:20,color:"#94a3b8"}];
+       if(s==='bal') a.allocItems = [{name:"Stocks",pct:40,color:"#4f46e5"},{name:"Gold",pct:30,color:"#fbbf24"},{name:"Bonds",pct:20,color:"#10b981"},{name:"Cash",pct:10,color:"#94a3b8"}];
+       if(s==='agg') a.allocItems = [{name:"Growth",pct:50,color:"#8b5cf6"},{name:"Crypto",pct:30,color:"#f43f5e"},{name:"Cash",pct:20,color:"#94a3b8"}];
+       saveState(); renderAlloc();
+    }
+
+    // --- MAIN UI ---
+    function render() {
+       const data = calcRows();
+       const l = data.last;
+
+       // Stats
+       el('statEnding', fmt(l.end));
+       el('statProfit', fmt(l.profit), l.profit);
+       el('statAnn', pct(data.stats.ann));
+       el('statYtd', pct(data.stats.ytdRet));
+       el('statDD', pct(data.stats.dd));
+
+       // Ledger
+       document.getElementById('ledgerContent').innerHTML = data.rows.slice().reverse().map(r => `
+          <div class="p-3 border-b border-slate-100 flex justify-between items-center hover:bg-slate-50 cursor-pointer" onclick="editRow('${r.month}')">
+             <div><div class="font-bold text-xs text-slate-700">${r.month}</div><div class="text-[10px] text-slate-400">${r.note||''}</div></div>
+             <div class="text-right"><div class="font-bold text-xs blur-sensitive text-slate-800">${fmt(r.end)}</div><div class="text-[10px] ${r.profit>=0?'text-emerald-500':'text-rose-500'} blur-sensitive font-bold">${fmt(r.profit)}</div></div>
+          </div>
+       `).join('');
+
+       // Charts
+       mkChart('equityChart', 'line', data.rows.map(r=>r.month), [{label:'Wealth', data:data.rows.map(r=>r.end), borderColor:'#4f46e5', fill:true, backgroundColor:'rgba(79,70,229,0.1)'}]);
+       mkChart('flowChart', 'bar', data.rows.map(r=>r.month), [{label:'In', data:data.rows.map(r=>r.in), backgroundColor:'#10b981'}, {label:'Out', data:data.rows.map(r=>-r.out), backgroundColor:'#f43f5e'}]);
+       
+       renderAccSelect();
+    }
+
+    function el(id, t, v) { const e=document.getElementById(id); e.innerText=t; if(v!==undefined) e.className=`text-xl font-bold blur-sensitive mt-1 ${v>=0?'text-emerald-600':'text-rose-600'}`; }
+    function mkChart(id, type, lbls, sets) {
+       if(charts[id]) charts[id].destroy();
+       charts[id] = new Chart(document.getElementById(id), { type, data: {labels:lbls, datasets:sets}, options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{x:{display:false}, y:{position:'right', grid:{display:false}}} } });
+    }
+    function renderAccSelect() { const s=document.getElementById('accountSelect'); s.innerHTML=Object.values(state.accounts).map(a=>`<option value="${a.id}">${a.name}</option>`).join(''); s.value=state.activeId; }
+
+    // --- EVENTS ---
+    function setTab(t) {
+       document.querySelectorAll('.tabBtn').forEach(b => b.className = `tabBtn flex-1 min-w-[70px] py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-all ${b.dataset.tab===t ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-white/50'}`);
+       document.querySelectorAll('.tabPanel').forEach(p => p.classList.toggle('hidden', p.id!==`tab_${t}`));
+       if(t==='sandbox') renderSandbox();
+       if(t==='allocation') renderAlloc();
+       if(t==='analytics') render(); 
+    }
+
+    function editRow(m) {
+       setTab('entry');
+       const r = activeAcc().rows.find(x => x.month === m); if(!r) return;
+       document.getElementById('fMonth').value = m; document.getElementById('fEnd').value = r.end;
+       document.getElementById('fIn').value = r.in||''; document.getElementById('fOut').value = r.out||'';
+       document.getElementById('fNote').value = r.note||'';
+       if(r.start) { document.getElementById('toggleStart').checked=true; document.getElementById('fStart').value=r.start; document.getElementById('fStart').classList.remove('hidden'); }
+       updPreview();
+    }
+    function saveRow() {
+       const m = document.getElementById('fMonth').value; if(!m) return alert('No Date');
+       const acc = activeAcc();
+       const r = { month: m, end: toNum(document.getElementById('fEnd').value), in: toNum(document.getElementById('fIn').value), out: toNum(document.getElementById('fOut').value), note: document.getElementById('fNote').value, start: document.getElementById('toggleStart').checked ? toNum(document.getElementById('fStart').value) : null };
+       const idx = acc.rows.findIndex(x=>x.month===m); if(idx>=0) acc.rows[idx]=r; else acc.rows.push(r);
+       saveState(); render(); alert('تم الحفظ');
+    }
+    function updPreview() {
+       const end=toNum(document.getElementById('fEnd').value), m=document.getElementById('fMonth').value;
+       let start=0;
+       if(document.getElementById('toggleStart').checked) start=toNum(document.getElementById('fStart').value);
+       else { const p=[...activeAcc().rows].sort((a,b)=>a.month.localeCompare(b.month)).filter(r=>r.month<m).pop(); if(p) start=p.end; }
+       const p = end - start - (toNum(document.getElementById('fIn').value)-toNum(document.getElementById('fOut').value));
+       const el=document.getElementById('previewProfit'); el.innerText=fmt(p); el.className=`text-sm font-bold blur-sensitive ${p>=0?'text-emerald-500':'text-rose-500'}`;
+    }
+
+    window.onload = () => {
+       state = loadState();
+       document.querySelectorAll('.tabBtn').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+       document.getElementById('privacyBtn').onclick = () => document.body.classList.toggle('privacy-active');
+       document.getElementById('accountSelect').onchange = (e) => { state.activeId=e.target.value; saveState(); render(); };
+       
+       // Entry
+       ['fEnd','fIn','fOut','fStart'].forEach(id => document.getElementById(id).oninput = updPreview);
+       document.getElementById('fMonth').onchange = updPreview;
+       document.getElementById('toggleStart').onchange = (e) => { document.getElementById('fStart').classList.toggle('hidden',!e.target.checked); updPreview(); };
+       document.getElementById('saveBtn').onclick = saveRow;
+       document.getElementById('newRowBtn').onclick = () => { document.getElementById('fEnd').value=''; updPreview(); };
+       document.getElementById('deleteBtn').onclick = () => { if(confirm('حذف؟')) { const m=document.getElementById('fMonth').value; const i=activeAcc().rows.findIndex(x=>x.month===m); if(i>=0) activeAcc().rows.splice(i,1); saveState(); render(); } };
+
+       // Sandbox
+       document.getElementById('sbAddBtn').onclick = addSandbox;
+       document.getElementById('sbProjectedTotal').oninput = (e) => { activeAcc().sandboxTotalCap = toNum(e.target.value); saveState(); renderSandbox(); };
+
+       // Allocation
+       document.getElementById('addAllocBtn').onclick = () => { activeAcc().allocItems.push({name:'New', pct:0, color:'#94a3b8'}); saveState(); renderAlloc(); };
+       document.getElementById('allocTotal').oninput = (e) => { activeAcc().allocTotal = toNum(e.target.value); saveState(); renderAlloc(); };
+       document.querySelectorAll('.stratBtn').forEach(b => b.onclick = () => applyStrat(b.dataset.strat));
+
+       // Menu
+       const m = document.getElementById('moreModal');
+       document.getElementById('moreBtn').onclick = () => m.classList.remove('hidden');
+       m.onclick = (e) => { if(e.target===m) m.classList.add('hidden'); };
+       document.getElementById('addAccBtn').onclick = () => { const n=prompt('اسم المحفظة'); if(n){ const id='a'+Date.now(); state.accounts[id]={id,name:n,rows:[],sandboxItems:[],allocItems:[],allocTotal:100000}; state.activeId=id; saveState(); render(); location.reload(); } };
+       document.getElementById('backupBtn').onclick = () => { const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(state)])); a.download="backup.json"; a.click(); };
+       document.getElementById('importFile').onchange = async (e) => { const f=e.target.files[0]; if(f) { state=JSON.parse(await f.text()); saveState(); location.reload(); } };
+       document.getElementById('resetBtn').onclick = () => { if(confirm('حذف الكل؟')) { activeAcc().rows=[]; activeAcc().sandboxItems=[]; saveState(); render(); } };
+
+       setTab('entry');
+       render();
+    };
+  </script>
+</body>
+</html>
